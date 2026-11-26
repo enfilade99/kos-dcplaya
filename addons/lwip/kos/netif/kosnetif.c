@@ -285,6 +285,9 @@ static struct pbuf * pkt_deq() {
 /* The processing thread. This should ideally run at a better priority than
    other things to lower latency, but we leave it at normal for now to avoid
    lockups on bugs. */
+void lwip_dc99_lock(void);
+void lwip_dc99_unlock(void);
+
 static void kosnetif_thread(void * blegh) {
 	struct eth_hdr * ethernet_header;
 	struct pbuf *p, *q;
@@ -295,13 +298,17 @@ static void kosnetif_thread(void * blegh) {
 		// so we'll just do our own thing here...
 		i = sem_wait_timed(wait_p, 20);
 		if (i < 0) {
+			lwip_dc99_lock();
 			tcp_tmr();
+			lwip_dc99_unlock();
 			continue;
 		}
 		// sem_wait(wait_p);
+		/* DC99 : all of lwIP runs under one lock (see kossockets.c) */
+		lwip_dc99_lock();
 		p = pkt_deq();
-		if (p == (struct pbuf *)1) break;
-		if (!p) continue;
+		if (p == (struct pbuf *)1) { lwip_dc99_unlock(); break; }
+		if (!p) { lwip_dc99_unlock(); continue; }
 
 		ethernet_header = p->payload;
 
@@ -324,6 +331,7 @@ static void kosnetif_thread(void * blegh) {
 			low_level_output(netif, q);
 			pbuf_free(q);
 		}
+		lwip_dc99_unlock();
 	}
 }
 
