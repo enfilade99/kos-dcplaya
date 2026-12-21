@@ -238,12 +238,14 @@ uint32	 	*vram_l;
    [This is the old KOS function by Dan.]
 */
 int vid_check_cable() {
-	uint32 * porta = (uint32 *)0xff80002c;
+	volatile uint32 * porta = (volatile uint32 *)0xff80002c;
 	
 	*porta = (*porta & 0xfff0ffff) | 0x000a0000;
 	
-	// Read port8 and port9
-	return (*((uint16*)(porta + 1)) >> 8) & 3;
+	// Read port8 and port9. The port must be read as a whole 16-bit
+	// word : newer compilers turned this into a byte read, which gives
+	// the wrong cable type and no picture on composite / RF TVs.
+	return (*((volatile uint16*)(porta + 1)) >> 8) & 3;
 }
 
 //-----------------------------------------------------------------------------
